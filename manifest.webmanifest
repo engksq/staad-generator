@@ -1,0 +1,32 @@
+{
+ "id": "./",
+ "name": "مولّد STAAD للمنشآت الحديدية",
+ "short_name": "مولّد STAAD",
+ "description": "يطلّع ملف STAAD.Pro جاهز للمنشآت الحديدية حسب SBC 301 وSBC 306 ومعايير Kirby.",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#9e3219",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
