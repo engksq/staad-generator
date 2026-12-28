@@ -188,6 +188,13 @@ def calculate_far(site_area, coverage, floors_list, floor_areas_list,
         zone_footprints = floor_areas_list
         total_footprint = sum(zone_footprints)
         effective_coverage = total_footprint / site_area
+        if effective_coverage > 1.0:
+            print(
+                f"Error: total footprint {total_footprint:,.1f} m2 exceeds the "
+                f"site area {site_area:,.1f} m2.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
     else:
         total_footprint = site_area * coverage
         # Distribute footprint equally among zones

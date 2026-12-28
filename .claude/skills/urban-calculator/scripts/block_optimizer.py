@@ -45,6 +45,9 @@ MAX_BLOCK_WIDTH = 150  # meters
 MAX_BLOCK_LENGTH = 200 # meters
 STEP_SIZE = 5          # meters
 
+# Best deviation from the target FAR above which the result is flagged
+MAX_DEVIATION_PCT = 10.0
+
 # Number of top solutions to report
 TOP_N = 5
 
@@ -379,6 +382,8 @@ def format_json_output(solutions, params):
         "calculator": "block_optimizer",
         "version": "1.0",
         "parameters": params,
+        "target_achievable": bool(solutions)
+        and solutions[0]["far_deviation_pct"] <= MAX_DEVIATION_PCT,
         "solutions_count": len(solutions),
         "solutions": solutions,
     }
@@ -410,6 +415,14 @@ def main():
         building_depth=args.building_depth,
         floor_height=args.floor_height,
     )
+
+    if solutions and solutions[0]["far_deviation_pct"] > MAX_DEVIATION_PCT:
+        print(
+            f"WARNING: target FAR {args.target_far} is not achievable with these "
+            f"limits. The closest is {solutions[0]['achieved_far']} "
+            f"({solutions[0]['far_deviation_pct']}% off).",
+            file=sys.stderr,
+        )
 
     if args.json:
         print(format_json_output(solutions, params))

@@ -8,4 +8,7 @@ waiting for the user to name it, and combine skills when a request spans both fi
   `site-analysis`, `zoning-and-codes`, `street-design`, `urban-calculator` and the others in the folder).
 
 The urban skills use international benchmarks. For projects in Saudi Arabia, local requirements (municipality,
-MOMAH, SBC) come first; say when a figure is an international benchmark and not a local requirement.
+MOMAH, SBC) and any figures in the user's own planning skills come first; say when a figure is an international benchmark and not a local requirement.
+
+The green space targets of 9 m² (WHO) and 15 m² (UN-Habitat) per person are widely quoted, but no primary source was
+checked; do not present them as official requirements. Costs in the calculators are rough US dollar figures.

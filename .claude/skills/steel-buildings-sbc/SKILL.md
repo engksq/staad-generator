@@ -24,6 +24,8 @@ memory. Reply in the user's language.
    node .claude/skills/steel-buildings-sbc/scripts/generate.cjs --preset hangar --input in.json --out model.std
    ```
    Presets: `hangar` (Kirby RF), `sv`, `ss`, `canopy`, `office`. `in.json` holds only the inputs that differ.
+   The script refuses invalid or out-of-range values and will not overwrite a file without `--force`. The app page
+   itself does not refuse them: it silently limits span to 150 m, eave to 40 m, storeys to 30 and grid bays to 20.
    Section depths are web heights hw in mm, not overall depths; lengths are in m, loads in kN/m².
 3. **Read every item in `warnings`** and fix or report it. Never deliver a file and leave a warning unmentioned.
 4. **Deliver** the `.std` with inputs, assumptions, wind and seismic summary, and what is not covered. The script does

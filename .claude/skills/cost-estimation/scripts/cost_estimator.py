@@ -512,12 +512,26 @@ def format_json_output(results):
 def main():
     args = parse_args()
 
+    # Reject negative and non-finite numbers, which would silently distort the total
+    for name, value in vars(args).items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if not math.isfinite(value) or value < 0:
+                flag = name.replace("_", "-")
+                print(f"Error: --{flag} must be zero or a positive number.", file=sys.stderr)
+                sys.exit(1)
+    if args.finance_draw > 1:
+        print("Error: --finance-draw must be between 0 and 1.", file=sys.stderr)
+        sys.exit(1)
+
     # Validate that at least some GFA is provided
     total_input_gfa = (
         args.residential_gfa + args.office_gfa + args.retail_gfa +
         args.hotel_gfa + args.civic_gfa
     )
-    if total_input_gfa <= 0 and args.parking_spaces <= 0 and args.infrastructure_lump <= 0:
+    total_infrastructure = (
+        args.infrastructure_lump + args.infrastructure_roads + args.infrastructure_utilities
+    )
+    if total_input_gfa <= 0 and args.parking_spaces <= 0 and total_infrastructure <= 0:
         print("Error: provide at least one building GFA, parking, or infrastructure input.", file=sys.stderr)
         sys.exit(1)
 
