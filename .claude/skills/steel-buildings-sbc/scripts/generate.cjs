@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Runs the STAAD engine embedded in this repository's page, so the skill and the app always give the same numbers.
    node generate.cjs --preset hangar [--input overrides.json] [--out model.std] [--lang ar|en] [--force]
-   The engine silently falls back to defaults or clamps out-of-range values; this script refuses them instead.
+   The engine limits or replaces invalid values and only notes it; this script refuses them instead.
    node generate.cjs --defaults        prints every input with its default, and the preset names */
 'use strict';
 const fs = require('fs'), path = require('path');

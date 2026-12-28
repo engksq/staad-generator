@@ -1742,9 +1742,81 @@ function writeStd(S, M, P, kind, sum, W) {
   return L.join('\n') + '\n';
 }
 
+/* ---------- inputs the engine does not use as typed ----------
+   num() falls back on a blank or unreadable value, clampN() limits it and the lists are cut to the size the engine
+   handles, so every such change is reported: [key, Arabic label, English label, fallback, low, high, when].
+   fallback null = blank is a valid choice. Low 'pos' = must be above zero. The fallbacks must equal those in num(). */
+const inPortal = S => S.type !== 'multi', inMulti = S => S.type === 'multi', inClosed = S => inPortal(S) && S.type !== 'cant' && S.encl !== 'open';
+const inRod = S => inPortal(S) && S.braceType === 'rod', inDefl = S => S.sls !== false && S.defl !== false, inPipe = S => inPortal(S) || S.msys === 'braced';
+const IN_FIELDS = [
+  ['span', 'البحر', 'Span', 24, 1, 150, inPortal], ['eave', 'ارتفاع الطرف', 'Eave height', 6, 1, 40, inPortal],
+  ['slopeX', 'ميل السقف', 'Roof slope', 10, 0, null, inPortal], ['maxSeg', 'أقصى طول للعضو', 'Max member length', SEG_MAX, 0.5, null, inPortal],
+  ['colD1', 'ارتفاع جذع العمود أسفل', 'Column web height, bottom', 350, 'pos', null, inPortal], ['colD2', 'ارتفاع جذع العمود أعلى', 'Column web height, top', 750, 'pos', null, inPortal],
+  ['colTw', 'سمك جذع العمود', 'Column web thickness', 6, 'pos', null, inPortal], ['colBf', 'عرض شفة العمود', 'Column flange width', 200, 'pos', null, inPortal], ['colTf', 'سمك شفة العمود', 'Column flange thickness', 10, 'pos', null, inPortal],
+  ['rodD', 'قطر قضيب التكتيف', 'Bracing rod diameter', 20, 8, 60, inRod], ['rodFy', 'Fy للقضبان', 'Rod Fy', 250, 'pos', null, inRod], ['rodFu', 'Fu للقضبان', 'Rod Fu', 400, 'pos', null, inRod],
+  ['roofDL', 'ميت السقف', 'Roof dead load', 0.15, 0, null, inPortal], ['coll', 'الأحمال الإضافية Collateral', 'Collateral load', 0.1, 0, null, inPortal], ['wallDL', 'وزن تكسية الجدران', 'Wall dead load', 0.15, 0, null, inClosed],
+  ['girt', 'مسافة المدادات الجانبية', 'Girt spacing', null, 0, null, inClosed], ['fbr', 'دعامات شفة الجملون', 'Rafter flange braces', null, 0, null, inPortal], ['cfb', 'دعامات شفة العمود', 'Column flange braces', null, 0, null, inClosed],
+  ['purlin', 'مسافة المدادات', 'Purlin spacing', PUR_MAX, null, null, inPortal], ['kz', 'K للأعمدة', 'Column K', null, 'pos', null, S => inPortal(S) && S.type !== 'cant'],
+  ...[['mc', 'العمود', 'Column', 400, 200, 8, 12], ['mbx', 'كمرات X', 'X beam', 400, 200, 8, 12], ['mbz', 'كمرات Z', 'Z beam', 400, 200, 8, 12]].flatMap(([k, a, e, d, b, w, t]) => [
+    [k + 'D', 'ارتفاع جذع ' + a, e + ' web height', d, 'pos', null, inMulti], [k + 'Bf', 'عرض شفة ' + a, e + ' flange width', b, 'pos', null, inMulti],
+    [k + 'Tw', 'سمك جذع ' + a, e + ' web thickness', w, 'pos', null, inMulti], [k + 'Tf', 'سمك شفة ' + a, e + ' flange thickness', t, 'pos', null, inMulti]]),
+  ['slab', 'حمل البلاطة', 'Slab load', 3, 0, null, inMulti], ['sdl', 'حمل التشطيبات', 'Superimposed dead load', 1.5, 0, null, inMulti], ['part', 'حمل القواطع', 'Partition load', 1, 0, null, inMulti],
+  ['LL', 'الحي للأدوار', 'Floor live load', 2.5, 0, null, inMulti], ['rdl', 'ميت السطح', 'Roof slab load', 3, 0, null, inMulti], ['rsdl', 'تشطيبات السطح', 'Roof superimposed load', 2, 0, null, inMulti],
+  ['wallLine', 'حمل الجدران على الكمرات الطرفية', 'Perimeter wall load', 0, 0, null, inMulti], ['deck', 'تثبيت الشفة العلوية للكمرات', 'Beam top flange bracing', 1, 'pos', null, inMulti], ['mk', 'K للأعمدة', 'Column K', null, 'pos', null, S => inMulti(S) && S.msys !== 'braced'],
+  ['Lo', 'حي السقف Lo', 'Roof live load', 1, 0, null], ['V', 'سرعة الرياح V', 'Wind speed V', 45, 0, null], ['Kzt', 'Kzt', 'Kzt', 1, 'pos', null], ['Kd', 'Kd', 'Kd', 0.85, 'pos', null], ['Ke', 'Ke', 'Ke', 1, 'pos', null],
+  ['Ss', 'Ss', 'Ss', 0.1, 0, null, S => !S.sdOv], ['S1', 'S1', 'S1', 0.04, 0, null], ['TL', 'TL', 'TL', 8, 'pos', null],
+  ['rho', 'ρ', 'ρ', null, 1, null],
+  ['fy', 'Fy', 'Fy', 345, 'pos', null], ['fu', 'Fu', 'Fu', 450, 'pos', null], ['E', 'E', 'E', 200000, 'pos', null], ['pipeFy', 'Fy للمواسير', 'Pipe Fy', 240, 'pos', null, inPipe], ['pipeFu', 'Fu للمواسير', 'Pipe Fu', 415, 'pos', null, inPipe],
+  ['ratio', 'نسبة الاستغلال المسموحة', 'Allowed RATIO', 1, 'pos', null],
+  ['slsW', 'معامل رياح الانحراف', 'Deflection wind factor', SLS_W_MIN, null, 1, S => S.sls !== false],
+  ['rafLim', 'حد هبوط السقف', 'Roof deflection limit', null, 'pos', 2000, inDefl], ['beamLim', 'حد هبوط كمرات الأدوار', 'Floor beam deflection limit', null, 'pos', 2000, S => inMulti(S) && inDefl(S)],
+  ['driftLim', 'حد انحراف الإطار', 'Frame drift limit', 100, 30, 1000, S => inPortal(S) && inDefl(S)], ['storyLim', 'حد انحراف الدور', 'Storey drift limit', 400, 30, 2000, S => inMulti(S) && inDefl(S)]
+];
+const IN_NUM = /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i;
+function inputNotes(S, W) {
+  const one = (raw, ar, en, d, lo, hi) => {
+    const s = digits(raw).trim(), x = parseFloat(s), n = v => String(+(+v).toFixed(4));
+    if (s === '' && d == null) return;
+    if (!isFinite(x)) {
+      const why = s === '' ? ['الخانة فارغة', 'is blank'] : ['القيمة غير مفهومة', 'could not be read'];
+      W.push(d == null ? T(ar + ': ' + why[0] + '، فتجاهلتها واستخدمت الحساب التلقائي أو بدون.', en + ' ' + why[1] + ', so it was ignored and treated as blank.')
+        : T(ar + ': ' + why[0] + '، فاستخدمت ' + n(d) + '.', en + ' ' + why[1] + ', so ' + n(d) + ' was used.'));
+      return;
+    }
+    if (!IN_NUM.test(s)) W.push(T(ar + ': قرأت من "' + s.slice(0, 20) + '" الرقم ' + n(x) + ' بس.', en + ': only the number ' + n(x) + ' was read from "' + s.slice(0, 20) + '".'));
+    if (lo === 'pos' && d == null) { if (x <= 0) W.push(T(ar + ' ' + n(x) + ' قيمة غير صالحة، فتجاهلتها كأن الخانة فارغة.', en + ' ' + n(x) + ' is not a valid value, so it was treated as blank.')); }
+    else if (lo === 'pos') { if (x <= 0) W.push(T(ar + ' لازم يكون أكبر من صفر، والمدخل ' + n(x) + '. النتائج غير صالحة حتى تصححه.', en + ' must be above zero, but ' + n(x) + ' was entered. The results are not valid until it is corrected.')); }
+    else if (lo != null && x < lo) W.push(T(ar + ' ' + n(x) + ' أقل من الحد الأدنى ' + n(lo) + '. ' + LOW(lo)[0], en + ' ' + n(x) + ' is below the minimum of ' + n(lo) + '. ' + LOW(lo)[1]));
+    if (hi != null && x > hi) W.push(T(ar + ' ' + n(x) + ' أكبر من أقصى حد في الأداة، فالملف مبني على ' + n(hi) + '.', en + ' ' + n(x) + ' is above the tool limit, so the file is built with ' + n(hi) + '.'));
+  };
+  const LOW = lo => lo === 0 ? ['راجع القيمة، النتائج غير صالحة.', 'Check the value; the results are not valid.'] : ['ما استخدمت القيمة المدخلة.', 'The entered value was not used.'];
+  IN_FIELDS.forEach(([k, ar, en, d, lo, hi, when]) => { if (!when || when(S)) one(S[k], ar, en, d, lo, hi); });
+  if (S.sdOv) [['SDS', 'SDS'], ['SD1', 'SD1']].forEach(([k, l]) => { if (!isFinite(num(S[k], NaN))) W.push(T(l + ': الخانة فارغة أو غير مفهومة، فاستخدمت القيمة المحسوبة من Ss وS1.', l + ' is blank or could not be read, so the value from Ss and S1 was used.')); else one(S[k], l, l, null, 0, null); });
+  if (inPortal(S)) (S.raf || []).forEach((r, i, a) => [['d1', 'ارتفاع الجذع الأول', 'web height 1', 400], ['d2', 'ارتفاع الجذع الثاني', 'web height 2', 400], ['tw', 'سمك الجذع', 'web thickness', 6], ['bf', 'عرض الشفة', 'flange width', 200], ['tf', 'سمك الشفة', 'flange thickness', 10]]
+    .concat(i < a.length - 1 ? [['len', 'الطول', 'length', 0]] : []).forEach(([k, ar, en, d]) => one(r[k], 'قطعة الجملون ' + (i + 1) + '، ' + ar, 'Rafter segment ' + (i + 1) + ', ' + en, d, k === 'len' ? 0 : 'pos', null)));
+  /* spacing lists: entries that parseList drops or reads in part, and lists longer than the engine handles */
+  const list = (k, ar, en, max) => {
+    const bad = digits(S[k]).split(/[,+]/).map(t => t.trim()).filter(Boolean).filter(t => !/^\d+\s*[@*x×X]\s*(\d+\.?\d*|\.\d+)$/.test(t) && !t.split(/\s+/).every(q => IN_NUM.test(q) && +q > 0));
+    if (bad.length) W.push(T(ar + ': ما فهمت "' + bad.join('، ').slice(0, 40) + '"، فراجع الأبعاد الناتجة. الصيغة مثل 6@6 أو 4, 2@3.5.', en + ': could not fully read "' + bad.join(', ').slice(0, 40) + '", so check the resulting dimensions. Use a form such as 6@6 or 4, 2@3.5.'));
+    const n = parseList(S[k]).length;
+    if (max && n > max) W.push(T(ar + ': أدخلت ' + n + ' والأداة حدها ' + max + '، فالملف فيه أول ' + max + ' فقط.', en + ': ' + n + ' entered but the tool handles ' + max + ', so the file holds the first ' + max + ' only.'));
+    return n;
+  };
+  const idx = (k, ar, en, n) => {
+    const bad = digits(S[k]).split(/[,\s]+/).filter(Boolean).filter(t => { const m = t.match(/^(\d+)(?:-(\d+))?$/); return !/^(n|last|آخر|الأخير)$/i.test(t) && !(m && +m[1] >= 1 && +(m[2] || m[1]) <= n && +(m[2] || m[1]) >= +m[1]); });
+    if (bad.length) W.push(T(ar + ': "' + bad.join('، ').slice(0, 40) + '" خارج البحور الموجودة (1 إلى ' + n + ') أو غير مفهوم، فتجاهلت الزائد.', en + ': "' + bad.join(', ').slice(0, 40) + '" is outside the existing bays (1 to ' + n + ') or could not be read, so the excess was ignored.'));
+  };
+  if (inPortal(S)) { const n = list('bays', 'المسافات بين الإطارات', 'Frame spacings'); idx('braced', 'البحور المكتّفة', 'Braced bays', Math.min(n || 4, 40)); }
+  else {
+    const nx = list('spX', 'البحور في X', 'X spans', 20), nz = list('spZ', 'البحور في Z', 'Z spans', 20); list('stories', 'ارتفاعات الأدوار', 'Storey heights', 30);
+    if (S.msys === 'braced') { idx('mBrX', 'بحور التكتيف X', 'Braced X bays', Math.min(nx || 3, 20)); idx('mBrZ', 'بحور التكتيف Z', 'Braced Z bays', Math.min(nz || 2, 20)); }
+  }
+}
+
 /* ---------- main ---------- */
 function build(S) {
   const W = [], M = new Model(), sum = {};
+  inputNotes(S, W);
   let P, LD, kind;
   if (S.type === 'multi') {
     kind = 'multi'; P = buildMulti(S, M, W); LD = multiLoads(S, M, P, W, sum);
@@ -2211,7 +2283,7 @@ function schedule() { clearTimeout(timer); timer = setTimeout(run, 140); }
 function fileBase() { return (String(S.pname || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'STAAD_STEEL').slice(0, 60); }
 function run() {
   try { R = GEN.build(S); }
-  catch (err) { $('#warn').hidden = false; $('#warn').innerHTML = T('<b>ما قدرت أولّد الملف:</b> ', '<b>Could not generate the file:</b> ') + String(err && err.message || err); return; }
+  catch (err) { $('#warn').hidden = false; $('#warn').innerHTML = T('<b>ما قدرت أولّد الملف:</b> ', '<b>Could not generate the file:</b> ') + esc(err && err.message || err); return; }
   out();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
 }
@@ -2233,7 +2305,7 @@ function out() {
   const W = R.warn.slice();
   if (s.nTap && S.select !== false) W.push(s.nTap + T(' عضو متغيّر المقطع: STAAD يتحقق منها بس وما يختار لها بديل.', ' tapered members: STAAD checks them only and does not select replacements.'));
   $('#warn').hidden = !W.length;
-  $('#warn').innerHTML = W.length ? T('<b>ملاحظات</b><ul>', '<b>Notes</b><ul>') + W.map(x => `<li>${x}</li>`).join('') + '</ul>' : '';
+  $('#warn').innerHTML = W.length ? T('<b>ملاحظات</b><ul>', '<b>Notes</b><ul>') + W.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
   const open = ctx().open;
   const ex = w.extra;
   $('#windHead').textContent = `V = ${fx(num(S.V), 0)} ${T('م/ث، ', 'm/s, ')}Kh = ${fx(w.kh, 3)}` + (open ? T('، سقف حر', ', free roof') : `${T('، ', ', ')}GCpi = ±${fx(w.gcpi, 2)}`) +
